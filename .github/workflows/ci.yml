@@ -1,4 +1,4 @@
-name = Agentic Financial Risk Analyst CI
+name: "Agentic Financial Risk Analyst CI"
 
 on:
   push:
@@ -13,25 +13,25 @@ permissions:
 
 jobs:
   code-check:
-    name: Python Code Validation
+    name: "Python Code Validation"
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: "Checkout repository"
         uses: actions/checkout@v4
 
-      - name: Install uv
+      - name: "Install uv"
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
 
-      - name: Set up Python
+      - name: "Set up Python"
         run: uv python install 3.13
 
-      - name: Install dependencies
+      - name: "Install dependencies"
         run: uv sync --locked
 
-      - name: Check Python syntax
+      - name: "Check Python syntax"
         run: |
           uv run python -m compileall -q \
             config data database agents tools \

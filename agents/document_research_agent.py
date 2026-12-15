@@ -3,6 +3,7 @@ from langchain_community.document_loaders import PyMuPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from config.llm import get_embeddings, get_llm
+import time
 
 DOCUMENTS_DIR = Path("data/documents")
 CHROMA_DIR = Path("chroma_db")
@@ -66,7 +67,8 @@ def create_vector_store(chunks):
         persist_directory=str(CHROMA_DIR)
     )
 
-    batch_size = 20
+    batch_size = 10
+    delay_seconds = 7
 
     for start in range(0, len(chunks), batch_size):
         batch = chunks[start:start + batch_size]
@@ -78,6 +80,9 @@ def create_vector_store(chunks):
         print(
             f"Indexed {completed}/{len(chunks)} chunks."
         )
+
+        if completed < len(chunks):
+            time.sleep(delay_seconds)
 
     print("ChromaDB vector store created successfully.")
 

@@ -1,107 +1,136 @@
 from langgraph.graph import StateGraph, START, END
+from langgraph.types import Send
 from workflows.state import FinancialRiskState
 from workflows.supervisor import classify_query
 from agents.sql_analytics_agent import run_sql_analytics
 from agents.risk_analysis_agent import run_risk_analysis
+from agents.web_research_agent import run_web_research
+from agents.report_generation_agent import run_report_generation
 
 def supervisor_node(state: FinancialRiskState):
-    """Classify the user request. """
+    """Select the specialist agents required for the query."""
 
-    task_type = classify_query(state["user_query"])
+    selected_agents = classify_query(state["user_query"])
 
-    print(f"\nsupervisor selected: {task_type}")
-
-    return {
-        "task_type": task_type
-    }
-
-def sql_analytics_node(state: FinancialRiskState):
-    """Execute SQL analytics."""
-
-    results = run_sql_analytics(state["user_query"])
+    print(f"\nSupervisor selected: {selected_agents}")
 
     return {
-        "sql_results": results["results"],
-        "final_response": "SQL analytics completed successfully."
+        "task_type": selected_agents
     }
 
-def risk_analysis_node(state: FinancialRiskState):
-    """Execute financial risk analysis."""
+def dispatch_workers(state: FinancialRiskState):
+    """Dispatch selected specialists as parallel workers."""
 
-    results = run_risk_analysis(state["user_query"])
+    selected_agents = state["task_type"] or []
 
-    print("\nRisk agent returned:", results)
-
-    return {
-        "risk_results": results["results"],
-        "final_response": "Risk analysis completed successfully."
-    }
-
-def route_query(state: FinancialRiskState) -> str:
-    """Route the request based on supervisor classification."""
-
-    task_type = state["task_type"]
-
-    valid_routes = {
+    valid_agents = {
         "sql_analytics",
         "risk_analysis",
-        "document_research",
-        "web_research",
-        "report_generation"
+        "web_research"
     }
 
-    if task_type not in valid_routes:
-        raise ValueError(f"Invalid task type: {task_type}")
+    if not selected_agents:
+        raise ValueError("Supervisor selected no specialist agents.")
 
-    return task_type
+    invalid_agents = set(selected_agents) - valid_agents
+
+    if invalid_agents:
+        raise ValueError(
+            f"Unsupported specialist agents: {invalid_agents}"
+        )
+
+    return [
+        Send(
+            "specialist_worker",
+            {
+                "user_query": state["user_query"],
+                "current_agent": agent
+            }
+        )
+        for agent in selected_agents
+    ]
+
+def specialist_worker(state: FinancialRiskState):
+    """Execute the specialist assigned to this worker."""
+
+    agent = state["current_agent"]
+    query = state["user_query"]
+
+    print(f"\n========== {agent.upper()} NODE ==========")
+
+    if agent == "sql_analytics":
+        result = run_sql_analytics(query)
+
+        return {
+            "sql_results": result["results"]
+        }
+
+    elif agent == "risk_analysis":
+        result = run_risk_analysis(query)
+
+        return {
+            "risk_results": result["results"]
+        }
+
+    elif agent == "web_research":
+        result = run_web_research(query)
+
+        return {
+            "web_results": result["results"]
+        }
+
+    raise ValueError(f"Unknown specialist agent: {agent}")
+
+def report_generation_node(state: FinancialRiskState):
+    """Generate the final report from available agent results."""
+
+    print("\n========== REPORT GENERATION NODE ==========")
+
+    result = run_report_generation(state)
+
+    return {
+        "final_response": result["report"]
+    }
 
 def build_graph():
-    """Build and compile the financial risk workflow."""
+    """Build and compile the parallel financial risk workflow."""
 
     workflow = StateGraph(FinancialRiskState)
 
     workflow.add_node("supervisor", supervisor_node)
-    workflow.add_node("sql_analytics",sql_analytics_node)
-    workflow.add_node("risk_analysis",risk_analysis_node)
-    workflow.add_node(
-        "document_research",
-        lambda state: {"final_response": "Document Research Agent Selected"}
-    )
-    workflow.add_node(
-        "web_research",
-        lambda state: {"final_response": "Web Research Agent Selected"}
-    )
-    workflow.add_node(
-        "report_generation",
-        lambda state: {"final_response": "Report Generation Agent Selected"}
-    )
+    workflow.add_node("specialist_worker", specialist_worker)
+    workflow.add_node("report_generation", report_generation_node)
 
     workflow.add_edge(START, "supervisor")
+
     workflow.add_conditional_edges(
         "supervisor",
-        route_query,
-        {
-            "sql_analytics": "sql_analytics",
-            "risk_analysis": "risk_analysis",
-            "document_research": "document_research",
-            "web_research": "web_research",
-            "report_generation": "report_generation"
-        }
+        dispatch_workers
     )
-    workflow.add_edge('sql_analytics', END)
-    workflow.add_edge('risk_analysis', END)
-    workflow.add_edge('document_research', END)
-    workflow.add_edge('web_research', END)
-    workflow.add_edge('report_generation', END)
+
+    workflow.add_edge(
+        "specialist_worker",
+        "report_generation"
+    )
+
+    workflow.add_edge("report_generation", END)
 
     return workflow.compile()
 
 if __name__ == "__main__":
+
     app = build_graph()
 
+    user_query = (
+        "Analyze our loan portfolio, calculate expected credit "
+        "loss, and compare the findings with current RBI "
+        "credit risk guidelines."
+    )
+
     result = app.invoke({
-        "user_query": "Show me the total portfolio outstanding amount.",
+        "user_query": user_query,
         "task_type": None,
+        "current_agent": None,
         "sql_results": None,
         "risk_results": None,
         "document_results": None,
@@ -112,7 +141,9 @@ if __name__ == "__main__":
 
     print("\n========== WORKFLOW RESULT ==========")
     print("User Query:", result.get("user_query"))
-    print("Selected Task:", result.get("task_type"))
-    print("Agent Response:", result.get("final_response"))
-    print("Risk Results:", result.get("risk_results"))
+    print("Selected Agents:", result.get("task_type"))
     print("SQL Results:", result.get("sql_results"))
+    print("Risk Results:", result.get("risk_results"))
+    print("Web Results:", result.get("web_results"))
+    print("\nFinal Report:")
+    print(result.get("final_response"))

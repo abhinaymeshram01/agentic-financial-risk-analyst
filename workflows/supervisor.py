@@ -1,41 +1,87 @@
 from config.llm import get_llm
 
-def classify_query(user_query: str) -> str:
-    """classify the users query into specialist task."""
+def classify_query(user_query: str) -> list[str]:
+    """Select one or more specialist agents for the user's query."""
 
     llm = get_llm()
 
     prompt = f"""
-    You are the supervisor of an gentic Financial Risk Analyst.
+You are the supervisor of an Agentic Financial Risk Analyst.
 
-    Classify the user's query into exactly ONE Category:
-    - sql_analytics: Portfolio metrics, loan counts, outstanding balance, default rates, or database queries.
-    - risk_analysis: Expected loss, PD, LGD, EAD, stress, testing, or financial risk calculations.
-    - document_research: Questions about uploaded financial documents, policies, or regulations.
-    - web_research: Current financial information or external research.
-    - report_generation: Requests to combine finding into a structured analytical report.
+Select ALL specialist agents required to answer the user's query.
 
-    user_query:
-    {user_query}
+Available specialists:
+- sql_analytics: Portfolio metrics, loan counts, outstanding
+  balance, default rates, or database queries.
+- risk_analysis: Expected loss, PD, LGD, EAD, stress testing,
+  scenario analysis, or financial risk calculations.
+- web_research: Current financial information, external research,
+  or recent regulatory developments.
 
-    Return only the category name.
-    """
+Rules:
+1. Select every specialist relevant to the user's request.
+2. Select multiple specialists when the query requires them.
+3. Do not select irrelevant specialists.
+4. Do not select report_generation. It runs automatically afterward.
+5. Return ONLY category names separated by commas.
+6. Do not include explanations or Markdown.
 
-    Response = llm.invoke(prompt)
+Examples:
 
-    category = Response.content[0]['text']
+Query: What is our total outstanding loan balance?
+Answer: sql_analytics
+Query: Calculate expected credit loss and stress scenarios.
+Answer: risk_analysis
+Query: Analyze our loan portfolio and compare the findings
+with current RBI credit risk guidelines.
+Answer: sql_analytics,risk_analysis,web_research
+Query: Analyze uploaded RBI documents and compare them with
+current regulatory updates.
+Answer: document_research,web_research
+
+User query:
+{user_query}
+"""
+
+    response = llm.invoke(prompt)
+    content = response.content
+
+    if isinstance(content, str):
+        category_text = content
+    elif isinstance(content, list):
+        category_text = "\n".join(
+            block["text"]
+            for block in content
+            if isinstance(block, dict)
+            and block.get("type") == "text"
+            and block.get("text")
+        )
+    else:
+        category_text = str(content)
+
+    selected_categories = [
+        category.strip().lower()
+        for category in category_text.replace("\n", ",").split(",")
+        if category.strip()
+    ]
 
     valid_categories = {
         "sql_analytics",
         "risk_analysis",
         "document_research",
-        "web_research",
-        "report_generation"
+        "web_research"
     }
 
-    if category not in valid_categories:
+    invalid_categories = set(selected_categories) - valid_categories
+
+    if invalid_categories:
         raise ValueError(
-            f"Invalid task category returned by supervisor: {category}"
+            f"Invalid categories returned by supervisor: "
+            f"{invalid_categories}"
         )
-    
-    return category
+
+    if not selected_categories:
+        raise ValueError("Supervisor did not select any specialist.")
+
+    # Remove duplicates while preserving order.
+    return list(dict.fromkeys(selected_categories))

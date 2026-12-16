@@ -3,11 +3,10 @@ from langchain_community.document_loaders import PyMuPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from config.llm import get_embeddings, get_llm
-import time
+import hashlib
 
 DOCUMENTS_DIR = Path("data/documents")
 CHROMA_DIR = Path("chroma_db")
-
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
 
@@ -54,7 +53,7 @@ def split_documents(documents):
     return chunks
 
 def create_vector_store(chunks):
-    """Create ChromaDB vector store using controlled batches."""
+    """Create or resume ChromaDB indexing using deterministic IDs."""
 
     if not chunks:
         raise ValueError("No document chunks provided.")
@@ -67,24 +66,39 @@ def create_vector_store(chunks):
         persist_directory=str(CHROMA_DIR)
     )
 
-    batch_size = 10
-    delay_seconds = 7
+    batch_size = 64
 
     for start in range(0, len(chunks), batch_size):
-        batch = chunks[start:start + batch_size]
 
-        vector_store.add_documents(batch)
+        batch = chunks[start:start + batch_size]
+        batch_ids = []
+
+        for index, chunk in enumerate(batch, start=start):
+
+            source = chunk.metadata.get("source", "unknown")
+            page = chunk.metadata.get("page", -1)
+
+            unique_key = (
+                f"{source}|{page}|{index}|{chunk.page_content}"
+            )
+
+            chunk_id = hashlib.sha256(
+                unique_key.encode("utf-8")
+            ).hexdigest()
+
+            chunk.metadata["chunk_index"] = index
+            batch_ids.append(chunk_id)
+
+        vector_store.add_documents(
+            documents=batch,
+            ids=batch_ids
+        )
 
         completed = min(start + batch_size, len(chunks))
 
-        print(
-            f"Indexed {completed}/{len(chunks)} chunks."
-        )
+        print(f"Indexed {completed}/{len(chunks)} chunks.")
 
-        if completed < len(chunks):
-            time.sleep(delay_seconds)
-
-    print("ChromaDB vector store created successfully.")
+    print("ChromaDB indexing completed successfully.")
 
     return vector_store
 
@@ -163,7 +177,7 @@ def generate_document_answer(question: str, relevant_docs: list):
     response = llm.invoke(prompt)
 
     return {
-        "answer": response.content,
+        "answer": response.content[0]['text'],
         "sources": sources
     }
 
@@ -234,3 +248,25 @@ if __name__ == "__main__":
     print("Total indexed chunks:", vector_store._collection.count())
 
     print("\n========== TEST COMPLETED ==========")
+    print("\n========== RETRIEVAL QUALITY TEST ==========")
+
+    vector_store = Chroma(
+        collection_name="financial_documents",
+        embedding_function=get_embeddings(),
+        persist_directory=str(CHROMA_DIR)
+    )
+
+    print("Total stored chunks:", vector_store._collection.count())
+
+    question = (
+        "What are the minimum capital requirements "
+        "for credit risk under Basel III?"
+    )
+
+    docs = vector_store.similarity_search(question, k=5)
+
+    for i, doc in enumerate(docs, start=1):
+        print(f"\n--- Result {i} ---")
+        print("Source:", doc.metadata.get("source"))
+        print("PDF page (zero-based):", doc.metadata.get("page"))
+        print("Text:", doc.page_content[:500])

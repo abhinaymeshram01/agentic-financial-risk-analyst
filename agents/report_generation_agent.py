@@ -1,23 +1,41 @@
 from config.llm import get_llm
 
+
 def build_report_context(state: dict) -> str:
-    """Collect available specialist-agent results."""
+    """Collect specialist results and accurately report execution status."""
 
     sections = {
-        "SQL ANALYTICS": state.get("sql_results"),
-        "RISK ANALYSIS": state.get("risk_results"),
-        "WEB RESEARCH": state.get("web_results"),
+        "SQL ANALYTICS": ("sql_analytics", state.get("sql_results")),
+        "RISK ANALYSIS": ("risk_analysis", state.get("risk_results")),
+        "WEB RESEARCH": ("web_research", state.get("web_results")),
     }
+
+    selected_agents = state.get("task_type")
 
     context = []
 
-    for section, results in sections.items():
+    for section, (agent_name, results) in sections.items():
         context.append(f"\n### {section}")
 
-        if results:
-            context.append(str(results))
+        if selected_agents is None:
+            context.append(
+                "Execution status unavailable. No results recorded."
+            )
+
+        elif agent_name not in selected_agents:
+            context.append(
+                "This agent was not selected by the supervisor "
+                "and was not executed."
+            )
+
+        elif not results:
+            context.append(
+                "This agent was selected and executed, "
+                "but returned no results."
+            )
+
         else:
-            context.append("No results available from this agent.")
+            context.append(str(results))
 
     return "\n".join(context)
 
@@ -58,7 +76,10 @@ STRICT RULES:
 - Clearly distinguish database calculations from assumptions and interpretations.
 - Do not describe draft regulations as enacted regulations.
 - Do not claim a source is verified or currently in force without evidence.
-- If an agent has no results, explicitly mention that.
+- Clearly distinguish agents that were not selected from agents
+  that were selected but returned no results.
+- Never claim an agent executed if it was not selected by the supervisor.
+- Preserve the execution status provided in SPECIALIST AGENT RESULTS.
 - Distinguish facts from interpretations.
 - Use Indian Rupees (INR) for monetary values when applicable.
 - Do not present illustrative stress scenarios as actual forecasts.

@@ -6,7 +6,6 @@ def build_report_context(state: dict) -> str:
     sections = {
         "SQL ANALYTICS": state.get("sql_results"),
         "RISK ANALYSIS": state.get("risk_results"),
-        "DOCUMENT RESEARCH": state.get("document_results"),
         "WEB RESEARCH": state.get("web_results"),
     }
 
@@ -45,11 +44,10 @@ REPORT STRUCTURE:
 1. Executive Summary
 2. Portfolio Analytics
 3. Credit Risk Assessment
-4. Document and Regulatory Findings
-5. External Research Findings
-6. Key Risks and Observations
-7. Data Limitations and Missing Evidence
-8. Conclusion
+4. External Research Findings
+5. Key Risks and Observations
+6. Data Limitations and Missing Evidence
+7. Conclusion
 
 STRICT RULES:
 - Never invent financial figures, facts, dates, or regulatory requirements.

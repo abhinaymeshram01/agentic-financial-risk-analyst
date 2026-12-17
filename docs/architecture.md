@@ -8,22 +8,18 @@ Supervisor-based multi-agent architecture using LangGraph.
 
 ## Agents
 
-1. Document Research Agent
-   - Retrieves relevant financial documents.
-   - Uses RAG and ChromaDB.
-
-2. SQL Analytics Agent
+1. SQL Analytics Agent
    - Queries structured portfolio data.
    - Uses PostgreSQL.
 
-3. Risk Analysis Agent
+2. Risk Analysis Agent
    - Calculates portfolio risk metrics.
    - Performs scenario analysis.
 
-4. Web Research Agent
+3. Web Research Agent
    - Retrieves external financial information.
 
-5. Report Generation Agent
+4. Report Generation Agent
    - Combines agent outputs.
    - Produces evidence-backed analytical reports.
 

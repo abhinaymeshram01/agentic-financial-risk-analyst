@@ -3,6 +3,9 @@ from config.llm import get_llm
 def classify_query(user_query: str) -> list[str]:
     """Select one or more specialist agents for the user's query."""
 
+    if not user_query.strip():
+        raise ValueError("User query cannot be empty.")
+
     llm = get_llm()
 
     prompt = f"""
@@ -30,14 +33,16 @@ Examples:
 
 Query: What is our total outstanding loan balance?
 Answer: sql_analytics
+
 Query: Calculate expected credit loss and stress scenarios.
 Answer: risk_analysis
+
 Query: Analyze our loan portfolio and compare the findings
 with current RBI credit risk guidelines.
 Answer: sql_analytics,risk_analysis,web_research
-Query: Analyze uploaded RBI documents and compare them with
-current regulatory updates.
-Answer: document_research,web_research
+
+Query: Find the latest RBI updates on banking regulations.
+Answer: web_research
 
 User query:
 {user_query}
@@ -68,7 +73,6 @@ User query:
     valid_categories = {
         "sql_analytics",
         "risk_analysis",
-        "document_research",
         "web_research"
     }
 
@@ -81,7 +85,9 @@ User query:
         )
 
     if not selected_categories:
-        raise ValueError("Supervisor did not select any specialist.")
+        raise ValueError(
+            "Supervisor did not select any specialist."
+        )
 
     # Remove duplicates while preserving order.
     return list(dict.fromkeys(selected_categories))

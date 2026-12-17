@@ -6,8 +6,6 @@ class FinancialRiskState(TypedDict):
     current_agent: Optional[str]
     sql_results: Optional[dict[str, Any]]
     risk_results: Optional[dict[str, Any]]
-    document_results: Optional[dict[str, Any]]
     web_results: Optional[dict[str, Any]]
     final_response: Optional[str]
     errors: list[str]
-

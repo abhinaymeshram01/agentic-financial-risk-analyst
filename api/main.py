@@ -45,7 +45,6 @@ def analyze(request: AnalysisRequest):
         "current_agent": None,
         "sql_results": None,
         "risk_results": None,
-        "document_results": None,
         "web_results": None,
         "final_response": None,
         "errors": []

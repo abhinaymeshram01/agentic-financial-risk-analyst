@@ -30,7 +30,9 @@ def dispatch_workers(state: FinancialRiskState):
     }
 
     if not selected_agents:
-        raise ValueError("Supervisor selected no specialist agents.")
+        raise ValueError(
+            "Supervisor selected no specialist agents."
+        )
 
     invalid_agents = set(selected_agents) - valid_agents
 
@@ -79,7 +81,9 @@ def specialist_worker(state: FinancialRiskState):
             "web_results": result["results"]
         }
 
-    raise ValueError(f"Unknown specialist agent: {agent}")
+    raise ValueError(
+        f"Unknown specialist agent: {agent}"
+    )
 
 def report_generation_node(state: FinancialRiskState):
     """Generate the final report from available agent results."""
@@ -99,7 +103,10 @@ def build_graph():
 
     workflow.add_node("supervisor", supervisor_node)
     workflow.add_node("specialist_worker", specialist_worker)
-    workflow.add_node("report_generation", report_generation_node)
+    workflow.add_node(
+        "report_generation",
+        report_generation_node
+    )
 
     workflow.add_edge(START, "supervisor")
 
@@ -133,7 +140,6 @@ if __name__ == "__main__":
         "current_agent": None,
         "sql_results": None,
         "risk_results": None,
-        "document_results": None,
         "web_results": None,
         "final_response": None,
         "errors": []
@@ -145,5 +151,6 @@ if __name__ == "__main__":
     print("SQL Results:", result.get("sql_results"))
     print("Risk Results:", result.get("risk_results"))
     print("Web Results:", result.get("web_results"))
+
     print("\nFinal Report:")
     print(result.get("final_response"))

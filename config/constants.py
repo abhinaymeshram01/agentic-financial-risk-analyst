@@ -1,7 +1,6 @@
 PROJECT_NAME = "Agentic Financial Risk Analyst"
 
 AGENT_NAMES = [
-    "document_research",
     "sql_analytics",
     "risk_analysis",
     "web_research",

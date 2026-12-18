@@ -95,6 +95,29 @@ STRICT RULES:
   provisioning requirements.
 - Do not infer that missing agent results indicate actual
   operational or compliance deficiencies.
+- When SQL results contain total_outstanding, include outstanding
+  amounts for each loan type in the Portfolio Analytics section.
+- When SQL results contain total_principal, include principal
+  amounts for each loan type when relevant to the user query.
+- Include total_loans, defaulted_loans, and default_rate when
+  these fields are available.
+- Never omit a requested metric when the specialist results
+  contain the corresponding data.
+- If a requested metric is missing from specialist results,
+  explicitly identify it as unavailable.
+- Never assume a loan type is secured or unsecured based only
+  on its name.
+- Never make claims about collateral, borrower quality, or
+  loan security without supporting evidence.
+- Do not create risk interpretations that cannot be supported
+  by the supplied specialist results.
+- Do not repeat the same limitation in multiple report sections.
+- Always format monetary values using the prefix INR followed by
+  the amount, for example INR 2,325,092,200.44.
+- Do not use the rupee symbol.
+- When category-level outstanding amounts are available, include
+  the total portfolio outstanding amount only if it is supplied
+  by a deterministic calculation. Never estimate or invent totals.
 """
 
     llm = get_llm()

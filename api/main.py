@@ -2,6 +2,10 @@ import logging
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from workflows.graph import build_graph
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from database.connection import engine
+from tools.sql_tools import get_portfolio_summary,get_default_rate_by_loan_type,get_risk_exposure_by_dpd
 
 logging.basicConfig(
     level=logging.INFO,
@@ -9,6 +13,11 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+def check_database_connection():
+    """Verify that PostgreSQL is reachable."""
+    with engine.connect() as connection:
+        connection.execute(text("SELECT 1"))
 
 app = FastAPI(
     title="Agentic Financial Risk Analyst API",
@@ -42,12 +51,76 @@ def root():
     }
 
 @app.get("/health")
-def health_check():
+@app.get("/health/live")
+def liveness_check():
+    """Confirm that the API process is running."""
     return {
-        "status": "healthy",
+        "status": "alive",
         "service": "financial-risk-analyst"
     }
 
+@app.get("/health/ready")
+def readiness_check():
+    """Confirm that the API and its database dependency are available."""
+    try:
+        check_database_connection()
+
+        return {
+            "status": "ready",
+            "service": "financial-risk-analyst",
+            "dependencies": {
+                "database": "connected"
+            }
+        }
+
+    except SQLAlchemyError:
+        logger.exception("Database readiness check failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Service is not ready: database unavailable."
+        )
+
+@app.get("/portfolio/summary")
+def portfolio_summary():
+    """Return overall loan portfolio metrics."""
+    try:
+        return get_portfolio_summary()
+
+    except SQLAlchemyError:
+        logger.exception("Failed to retrieve portfolio summary")
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to retrieve portfolio summary."
+        )
+
+
+@app.get("/portfolio/loan-types")
+def portfolio_loan_types():
+    """Return portfolio metrics grouped by loan type."""
+    try:
+        return get_default_rate_by_loan_type()
+
+    except SQLAlchemyError:
+        logger.exception("Failed to retrieve loan type metrics")
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to retrieve loan type metrics."
+        )
+
+
+@app.get("/portfolio/dpd")
+def portfolio_dpd():
+    """Return risk exposure grouped by days past due."""
+    try:
+        return get_risk_exposure_by_dpd()
+
+    except SQLAlchemyError:
+        logger.exception("Failed to retrieve DPD risk metrics")
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to retrieve DPD risk metrics."
+        )
 
 @app.post("/analyze", response_model=AnalysisResponse)
 def analyze(request: AnalysisRequest):

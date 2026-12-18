@@ -1,6 +1,55 @@
 from langchain_tavily import TavilySearch
 from config.settings import settings
 from config.llm import get_llm
+import inspect
+import requests
+from langchain_tavily._utilities import TavilySearchAPIWrapper, TAVILY_API_URL
+
+class TimeoutTavilySearchAPIWrapper(TavilySearchAPIWrapper):
+    """Tavily API wrapper with an explicit HTTP timeout."""
+
+    def raw_results(self, *args, **kwargs):
+        bound = inspect.signature(
+            TavilySearchAPIWrapper.raw_results
+        ).bind(self, *args, **kwargs)
+
+        bound.apply_defaults()
+
+        params = {
+            key: value
+            for key, value in bound.arguments.items()
+            if key != "self" and value is not None
+        }
+
+        headers = {
+            "Authorization": (
+                f"Bearer {self.tavily_api_key.get_secret_value()}"
+            ),
+            "Content-Type": "application/json",
+            "X-Client-Source": "langchain-tavily",
+        }
+
+        base_url = self.api_base_url or TAVILY_API_URL
+
+        response = requests.post(
+            f"{base_url}/search",
+            json=params,
+            headers=headers,
+            timeout=30
+        )
+
+        if response.status_code != 200:
+            detail = response.json().get("detail", {})
+            error_message = (
+                detail.get("error")
+                if isinstance(detail, dict)
+                else "Unknown error"
+            )
+            raise ValueError(
+                f"Error {response.status_code}: {error_message}"
+            )
+
+        return response.json()
 
 def get_search_tool():
     """Initialize the Tavily Web search tool"""
@@ -9,12 +58,16 @@ def get_search_tool():
         raise ValueError(
             "TAVILY_API_KEY is not set. Please set it in your environment variables."
         )
+
+    api_wrapper = TimeoutTavilySearchAPIWrapper(
+        tavily_api_key=settings.TAVILY_API_KEY
+    )
     
     return TavilySearch(
+        api_wrapper=api_wrapper,
         max_results=5,
         topics="general",
         search_depth="advanced",
-        tavily_api_key=settings.TAVILY_API_KEY
     )
 
 def search_web(query: str) -> list[dict]:

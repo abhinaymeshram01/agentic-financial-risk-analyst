@@ -37,6 +37,8 @@ def get_default_rate_by_loan_type():
         SELECT
             loan_type,
             COUNT(*) AS total_loans,
+            SUM(outstanding_balance) AS total_outstanding,
+            SUM(principal_amount) AS total_principal,
             SUM(default_flag) AS defaulted_loans,
             ROUND(
                 AVG(default_flag::NUMERIC) * 100, 2

@@ -1,0 +1,51 @@
+services:
+  api:
+    image: abhinay9987/agentic-financial-risk-analyst-api:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    container_name: financial-risk-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL_DOCKER}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  dashboard:
+    image: abhinay9987/agentic-financial-risk-analyst-dashboard:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dashboard
+    container_name: financial-risk-dashboard
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

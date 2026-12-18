@@ -1,4 +1,4 @@
-
+import os
 import httpx
 import streamlit as st
 import plotly.express as px
@@ -283,9 +283,9 @@ st.sidebar.divider()
 st.sidebar.markdown("### CONNECTION")
 
 api_url = st.sidebar.text_input(
-    "Backend API URL",
-    value="http://127.0.0.1:8000"
-).strip().rstrip("/")
+    "API Base URL",
+    value=os.getenv("API_URL", "http://127.0.0.1:8000")
+).rstrip("/")
 
 refresh = st.sidebar.button(
     "↻  Refresh Portfolio Data",
